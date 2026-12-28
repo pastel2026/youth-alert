@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+def pw = System.getenv('SIGN_PASSWORD')
+android {
+    namespace 'kr.youthalert'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'kr.youthalert'
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('BUILD_NO') ?: '1') as int)
+        versionName "1.${System.getenv('BUILD_NO') ?: '0'}"
+    }
+    signingConfigs {
+        release {
+            if (pw) {
+                storeFile file('../signing.p12'); storeType 'PKCS12'
+                storePassword pw; keyAlias 'youth'; keyPassword pw
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled false; if (pw) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+// 설치 직후 인터넷이 없어도 보이도록 공고 목록을 앱에 함께 넣는다
+tasks.register('bundleFeed') {
+    inputs.file('../feed/items.json')
+    doLast {
+        def t = file('../feed/items.json').getText('UTF-8')
+        file('src/main/assets/feed.json').setText(t, 'UTF-8')
+        file('src/main/assets/data.js').setText('window.FEED=' + t + ';', 'UTF-8')
+    }
+}
+preBuild.dependsOn 'bundleFeed'

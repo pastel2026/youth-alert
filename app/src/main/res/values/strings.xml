@@ -1,0 +1,2 @@
+<resources><string name="app_name">청년 기회 알리미</string><color name="ic_bg">#0d0f11</color>
+<style name="App" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/ic_bg</item><item name="android:statusBarColor">@color/ic_bg</item><item name="android:navigationBarColor">@color/ic_bg</item></style></resources>

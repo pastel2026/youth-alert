@@ -1,0 +1,7 @@
+build/
+.gradle/
+local.properties
+*.apk
+app/src/main/assets/feed.json
+app/src/main/assets/data.js
+__pycache__/
