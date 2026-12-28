@@ -9,6 +9,7 @@ concurrency: { group: build, cancel-in-progress: false }
 jobs:
   test:
     runs-on: ubuntu-latest
+    env: { BUILD_NO: '${{ github.run_number }}' }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +46,12 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: need a new install file?
+        id: apk
+        run: |
+          T=$(gh release view --json tagName -q .tagName || true); echo "last=${T#v1.}" >> $GITHUB_OUTPUT
+          if [ -n "$T" ] && git diff --quiet "$T" HEAD -- app/src/main/java app/src/main/res app/src/main/AndroidManifest.xml app/build.gradle build.gradle; then echo "make=no" >> $GITHUB_OUTPUT; else echo "make=yes" >> $GITHUB_OUTPUT; fi
       - name: signing secret present
         run: |
           if [ ${#SIGN_PASSWORD} -lt 20 ]; then echo "::error::SIGN_PASSWORD 가 없거나 20자보다 짧습니다"; exit 1; fi
@@ -59,9 +66,24 @@ jobs:
             git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
             git add signing.p12 && git commit -qm "앱 서명 열쇠 추가 (비밀번호로 잠김)" && git pull -q --rebase && git push
           fi
-      - run: gradle assembleRelease --no-daemon
+      - if: steps.apk.outputs.make == 'yes'
+        run: gradle assembleRelease --no-daemon
       - name: release
+        if: steps.apk.outputs.make == 'yes'
         run: |
           cp app/build/outputs/apk/release/app-release.apk youth-alert.apk
           $(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner verify --print-certs youth-alert.apk
           gh release create "v1.$BUILD_NO" youth-alert.apk --target main --title "청년 기회 알리미 1.$BUILD_NO" --notes "휴대폰에서 youth-alert.apk 를 눌러 설치하세요."
+      - name: publish tested screen
+        env:
+          MAKE: ${{ steps.apk.outputs.make }}
+          LAST: ${{ steps.apk.outputs.last }}
+        run: |
+          mkdir -p ui && python3 - <<'PY'
+          import json, os, re
+          h = open('app/src/main/assets/index.html', encoding='utf-8').read(); n = int(os.environ['BUILD_NO'])
+          json.dump({'ui': n, 'api': int(re.search(r'name="native-api" content="(\d+)"', h)[1]), 'apk': n if os.environ['MAKE'] == 'yes' else int(os.environ['LAST']), 'html': h}, open('ui/latest.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          PY
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add ui/latest.json && git commit -qm "화면 $BUILD_NO 배포"
+          for i in 1 2 3; do git pull -q --rebase && git push && exit 0; sleep 3; done; exit 1

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>청년 기회 알리미</title>
 <meta name="claude:search" content="한국 청년을 위한 지원 제도, 장학금, 주거, 자격증, 인턴, 대외활동, 공모전 마감 알림 앱 화면. 마감이 가까운 순서로 공고를 보고, 항목별 요약과 준비물 체크리스트를 확인하고, 마감일과 절차를 캘린더 일정으로 만든다. 검은 상단에 4주 마감 달력이 있는 휴대폰용 화면.">
+<meta name="native-api" content="2">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
@@ -38,12 +39,12 @@ nav button{background:none;border:0;border-bottom:4px solid transparent;font-wei
 .it .d{font-size:22px;font-weight:700;line-height:1.2}.it .d.hot{color:var(--red)}.it .d.no{font-size:14px;font-weight:600;color:var(--sub);line-height:1.4}
 .it small{font-size:14px;color:var(--sub);display:block}.it strong{display:block;font-size:17px;line-height:1.35;margin:1px 0 4px}.it em{font-style:normal;font-size:14px;display:block;margin-top:6px}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px}#re{background:none;border:1px solid var(--line);border-radius:6px;padding:0 14px;flex:none}
-#alert{display:grid;gap:8px;margin-top:16px}#alert button{background:#c91d10;color:#fff;border:0;border-radius:6px;padding:12px 14px;text-align:left;font-weight:600}
+#alert{display:grid;gap:8px;margin-top:16px}#alert button,#alert a{display:block;text-decoration:none;background:#c91d10;color:#fff;border:0;border-radius:6px;padding:12px 14px;text-align:left;font-weight:600}
 #set{background:var(--card);border-radius:6px;padding:0 14px;margin-bottom:32px}#set summary{font-weight:600;padding:14px 0;cursor:pointer}#set div{border-top:1px solid var(--line);padding:12px 0}#set p{font-size:14px;color:var(--sub)}#set input,.alt{height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 12px;margin-top:6px}
 .empty{background:var(--card);padding:28px 16px;border-radius:6px;text-align:center}
 </style>
 <nav><div class="w"><button data-t="all">전체 공고</button><button data-t="mine">담은 공고</button><button data-t="new">새 소식</button></div></nav>
-<main class="w"><div id="alert"></div><div id="tools"><input id="q" type="search" placeholder="공고 이름이나 기관 검색" aria-label="공고 검색"><div id="chips"></div></div><div class="bar"><p id="note" role="status"></p><button id="re" hidden>지금 확인</button></div><div id="list"></div><details id="set"><summary>설정</summary><div><label for="mil">군인 분야를 보여 줄 마지막 날</label><p>비워 두면 계속 보입니다. 이 기기에만 저장됩니다.</p><input id="mil" type="date"></div><div id="calset" hidden><p id="calname"></p><button class="alt" id="calre">캘린더 다시 고르기</button></div></details></main>
+<main class="w"><div id="alert"></div><div id="tools"><input id="q" type="search" placeholder="공고 이름이나 기관 검색" aria-label="공고 검색"><div id="chips"></div></div><div class="bar"><p id="note" role="status"></p><button id="re" hidden>지금 확인</button></div><div id="list"></div><details id="set"><summary>설정</summary><div><label for="mil">군인 분야를 보여 줄 마지막 날</label><p>비워 두면 계속 보입니다. 이 기기에만 저장됩니다.</p><input id="mil" type="date"></div><div id="calset" hidden><p id="calname"></p><button class="alt" id="calre">캘린더 다시 고르기</button><p id="ver"></p></div></details></main>
 <style>
 dialog{border:0;padding:0;background:var(--card);color:var(--ink);width:min(760px,100%);max-width:100%;height:100%;max-height:100%;margin:0 auto;overflow-y:auto}
 dialog::backdrop{background:#000a}
@@ -64,6 +65,7 @@ ol{margin:0;padding:0;list-style:none}ol li{display:flex;justify-content:space-b
 {
 const A=window.YouthApp||null;let F={items:[]},ITEMS=[],CATS=[];
 const ORDER=['지원·혜택','주거','장학금','교내 공지','금융·세금','교통·문화·통신','자격증','인턴','대외활동','공모전','군인'];
+const APK='https://github.com/pastel2026/youth-alert/releases/latest/download/youth-alert.apk',info=()=>{try{return JSON.parse(A.info())}catch(e){return{}}};let uiNew=false,used=false;
 function load(){let f=null;try{f=A&&JSON.parse(A.feed())}catch(e){}F=f||window.FEED||{items:[]};ITEMS=F.items.filter(i=>i&&i.id&&i.title&&i.cat).map(i=>({target:'원문에서 확인 필요',one:'',org:'',when:'날짜는 원문 확인',info:[],steps:[],docs:[],sure:3,src:'원문',url:'',...i}));CATS=[...ORDER,...new Set(ITEMS.map(i=>i.cat).filter(c=>!ORDER.includes(c)))]}
 const cal=()=>{try{return A?JSON.parse(A.calState()):{}}catch(e){return{}}};
 const sig=i=>[i.start||'',i.end||'',i.time||''].join('|')+i.steps.filter(s=>s.length>1).map(s=>'|'+s[0]+'='+s[1]).join('');
@@ -84,7 +86,7 @@ const endTxt=i=>i.end?md(i.end)+(i.time?' '+i.time:'')+' 마감':i.when;
 
 function card(i){const n=i.end?left(i.end):99,k=st.done[i.id]||[];return `<button class="it" data-id="${esc(i.id)}"><span class="d ${i.end?(n<=7?'hot':''):'no'}">${i.end?dday(i):esc(i.when)}</span><span><small>${esc(i.cat)} · ${esc(i.org)}</small><strong>${esc(i.title)}</strong><small>${i.end?startTxt(i)+' ~ '+endTxt(i):'확정된 시작일·마감일 없음'}</small><em>지원 가능 대상: ${esc(i.target)}</em>${st.tab==='mine'?`<em>준비물 ${k.length}/${i.docs.length} 완료</em>`:''}</span></button>`}
 function draw(){
- const C=cal();$('#alert').innerHTML=ITEMS.filter(i=>C[i.id]&&C[i.id].sig!==sig(i)).map(i=>`<button data-id="${esc(i.id)}">일정이 바뀌었습니다: ${esc(i.title)}</button>`).join('');
+ const C=cal();const V=info();$('#alert').innerHTML=(uiNew?'<button id="uigo">새 화면이 준비됐습니다. 눌러서 적용하기</button>':'')+(V.apk?`<a href="${APK}">앱 새 버전 1.${+V.apk}이 나왔습니다. 눌러서 내려받은 뒤 설치하기</a>`:'')+ITEMS.filter(i=>C[i.id]&&C[i.id].sig!==sig(i)).map(i=>`<button data-id="${esc(i.id)}">일정이 바뀌었습니다: ${esc(i.title)}</button>`).join('');
  const L=live().sort(byEnd),f=L.find(i=>i.end);
  $('#lead').hidden=!f;if(f){$('#lead').dataset.id=f.id;$('#lead').innerHTML=`<b>${dday(f)}</b><strong>${esc(f.title)}</strong><span>가장 급한 마감 · ${endTxt(f)}</span>`}
  const s=add(today(),-dt(today()).getDay());let h=[...W].map(c=>`<i>${c}</i>`).join('');
@@ -98,7 +100,7 @@ function draw(){
  if(st.tab==='mine')R=L.filter(i=>st.saved.includes(i.id));
  if(st.tab==='new')R=L.filter(i=>i.posted&&left(i.posted)>=-7).sort((a,b)=>a.posted<b.posted?1:-1);
  $('#note').textContent=st.tab==='new'?`최근 7일 안에 올라온 공고 ${R.length}건`:st.tab==='mine'?`담은 공고 ${R.length}건`:`${st.day?md(st.day)+' 시작·마감 ':'지금 볼 수 있는 공고 '}${R.length}건${F.updated?' · '+md(F.updated.slice(0,10))+' '+F.updated.slice(11,16)+' 갱신':''}`;
- $('#re').hidden=!A;$('#mil').value=st.mil;$('#calset').hidden=!A;$('#calname').textContent=st.calId?'일정을 넣을 캘린더를 정해 두었습니다.':'처음 일정을 넣을 때 캘린더를 고릅니다.';
+ $('#re').hidden=!A;$('#mil').value=st.mil;$('#calset').hidden=!A;{const v=info();$('#ver').textContent=v.app?`앱 1.${v.app} · 화면 ${v.ui||v.app}`:''}$('#calname').textContent=st.calId?'일정을 넣을 캘린더를 정해 두었습니다.':'처음 일정을 넣을 때 캘린더를 고릅니다.';
  $('#list').innerHTML=R.map(card).join('')||`<p class="empty">${st.tab==='mine'?'아직 담은 공고가 없습니다. 공고를 열고 ‘담기’를 누르세요.':st.tab==='new'?'최근 7일 안에 올라온 공고가 없습니다.':'조건에 맞는 공고가 없습니다. 검색어나 분야를 바꿔 보세요.'}</p>`;
 }
 function events(i){ // 준비 시작일 + 절차별 날짜 + 마감일
@@ -154,17 +156,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(D.chg){const i=ITEMS.find(x=>x.id===st.open);if(D.chg==='0'){A.keep(i.id,sig(i));openIt(i.id);return draw()}
   const o=cal()[i.id].when.map(e=>e.k),N=events(i).filter(e=>!e.past),E=N.filter(e=>o.includes(e.k));return native(i,E.length?E:N,$('#cmsg'))}
  else if(b.id==='re'){b.disabled=true;$('#note').textContent='새 공고를 확인하고 있습니다.';return A.refresh()}
+ else if(b.id==='uigo')return A.reload();
  else if(b.id==='calre'){st.calId='';save();return draw()}
  else return;save();draw()});
 $('#mil').addEventListener('change',e=>{st.mil=e.target.value;A&&A.milEnd(st.mil);save();draw()});
 window.onCalPerm=ok=>{const f=after;after=null;if(ok)return f&&f();const m=$('#msg');if(m){m.innerHTML='<p>권한이 없어서 넣지 못했습니다. 앱 설정의 ‘권한’에서 캘린더를 허용해 주세요.</p><button class="sec" id="openset">앱 설정 열기</button>';$('#openset').onclick=()=>A.settings()}};
 window.onFeed=ok=>{$('#re').disabled=false;load();draw();if(!ok)$('#note').textContent='인터넷에 연결하지 못했습니다. 저장된 목록을 보여 드립니다.'};
 window.onOpen=o=>{load();if(o==='new'){if($('#dlg').open)$('#dlg').close();st.tab='new'}else openIt(o);draw()};
+// 막 열었을 때는 새 화면을 바로 적용하고, 쓰는 중이면 먼저 알린다
+window.onUi=()=>{if(!used&&!$('#dlg').open)return A.reload();uiNew=true;draw()};
+for(const x of['pointerdown','keydown'])addEventListener(x,()=>{used=true},true);
 window.onBack=()=>{if($('#dlg').open){$('#dlg').close();return true}if(st.tab!=='all'){st.tab='all';draw();return true}return false};
 $('#dlg').addEventListener('change',e=>{const n=e.target.dataset.k;if(n===undefined)return;const K=new Set(st.done[st.open]||[]);e.target.checked?K.add(+n):K.delete(+n);st.done[st.open]=[...K];save();draw()});
 $('#dlg').addEventListener('close',()=>{st.open=''});
 $('#q').addEventListener('input',e=>{st.q=e.target.value;save();draw()});
-const start=d=>{if(d&&d.saved)Object.assign(st,d);$('#q').value=st.q;load();draw();if(st.open)openIt(st.open);if(A){A.milEnd(st.mil);A.refresh()}};
+const start=d=>{if(d&&d.saved)Object.assign(st,d);$('#q').value=st.q;load();draw();if(st.open)openIt(st.open);if(A){A.milEnd(st.mil);A.refresh();A.drawn&&A.drawn()}};
 window.claude?.hot?.snapshot?.(()=>st);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 }

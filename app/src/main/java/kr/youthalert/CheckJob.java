@@ -34,6 +34,12 @@ public class CheckJob extends JobService {
     @Override public boolean onStopJob(JobParameters p) { return true; }
 
     static synchronized void check(Context c) throws Exception {
+        try { Ui.download(c); } catch (Exception ignored) { } // 화면을 못 받아도 공고는 확인한다
+        int apk = Ui.newApk(c);
+        if (apk > Feed.prefs(c).getInt("apkTold", 0)) {
+            note(c, 20, "앱 새 버전이 나왔어요", "눌러서 앱을 열고 새 버전을 내려받으세요.", "all");
+            Feed.prefs(c).edit().putInt("apkTold", apk).apply();
+        }
         JSONObject f = Feed.download(c);
         List<JSONObject> n = Feed.takeNew(c, f), ch = Feed.takeChanged(c, f);
         if (n.size() == 1) note(c, 10, "새 공고: " + n.get(0).optString("title"), line(n.get(0)), n.get(0).optString("id"));

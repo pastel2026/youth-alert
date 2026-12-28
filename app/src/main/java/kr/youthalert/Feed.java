@@ -44,14 +44,17 @@ final class Feed {
         return bundled;
     }
 
-    static JSONObject download(Context c) throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(URL_FEED).openConnection();
+    static String get(String url) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(15000); h.setReadTimeout(20000); h.setUseCaches(false);
-        String s;
         try {
             if (h.getResponseCode() != 200) throw new IOException("HTTP " + h.getResponseCode());
-            s = read(h.getInputStream());
+            return read(h.getInputStream());
         } finally { h.disconnect(); }
+    }
+
+    static JSONObject download(Context c) throws Exception {
+        String s = get(URL_FEED);
         JSONObject f = parse(s);
         synchronized (Feed.class) {
             File t = new File(c.getFilesDir(), "feed.tmp");
