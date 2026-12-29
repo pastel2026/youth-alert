@@ -51,6 +51,13 @@ public class MainActivity extends Activity {
         load();
         CheckJob.schedule(this);
         try { Feed.takeNew(this, Feed.current(this)); } catch (Exception ignored) { } // 화면으로 본 공고는 다시 알리지 않는다
+        if (!Feed.prefs(this).contains("alarms")) { // 알림 때를 고르기 전에 넣은 일정에도 당일 알림을 더한다. 한 번만 한다
+            boolean any = !"{}".equals(Feed.prefs(this).getString("cal", "{}"));
+            if (!any || calOk()) try {
+                if (any) Cal.applyAlarms(this);
+                Feed.prefs(this).edit().putString("alarms", Cal.alarms(this)).apply();
+            } catch (Exception e) { android.util.Log.e("youth", "alarms", e); }
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
     }
@@ -113,6 +120,12 @@ public class MainActivity extends Activity {
         /** 넣은 일정 수. 실패하면 -1 */
         @JavascriptInterface public int put(String calId, String d, String sig) {
             try { return Cal.put(c, Long.parseLong(calId), new JSONObject(d), sig); } catch (Exception e) { android.util.Log.e("youth", "put", e); return -1; }
+        }
+        @JavascriptInterface public String alarms() { return Cal.alarms(c); }
+        /** 알림 때를 저장하고, 이미 넣은 일정도 바꾼다. 바꾼 일정 수, 실패하면 -1 */
+        @JavascriptInterface public int setAlarms(String v) {
+            Feed.prefs(c).edit().putString("alarms", v).commit();
+            try { return calOk() ? Cal.applyAlarms(c) : 0; } catch (Exception e) { android.util.Log.e("youth", "alarms", e); return -1; }
         }
         @JavascriptInterface public boolean remove(String id) { try { Cal.remove(c, id); return true; } catch (Exception e) { return false; } }
         @JavascriptInterface public void keep(String id, String sig) { try { Cal.keep(c, id, sig); } catch (Exception ignored) { } }

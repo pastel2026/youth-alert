@@ -46,7 +46,18 @@ check('캘린더에 저장', n > 0, msg)
 E = 'content://com.android.calendar/events'
 rows = lambda: [l for l in q(E, '--projection', 'title:dtstart:dtend:allDay:eventTimezone:deleted').splitlines() if 'deleted=0' in l]
 print('\n'.join(rows())); check('폰 캘린더의 일정 수', len(rows()) == n, f'{len(rows())}/{n}')
-rem = q('content://com.android.calendar/reminders', '--projection', 'minutes'); check('미리 알림', rem.count('minutes=') == n)
+mins = lambda: sorted(int(x) for x in re.findall(r'minutes=(-?\d+)', q('content://com.android.calendar/reminders', '--projection', 'minutes')))
+day = sum('allDay=1' in r for r in rows()); check('기본 알림: 당일, 전날, 3시간 전', mins().count(-540) == day and mins().count(900) == day and mins().count(120) == n - day and len(mins()) == day * 2 + (n - day) * 3, mins())
+g("(()=>{const x=document.querySelector('[data-w=prev]');x.click()})()"); time.sleep(2)
+check('전날 끄면 넣은 일정에도 적용', len(mins()) == day + (n - day) * 2 and 900 not in mins(), str(mins()) + (g("document.querySelector('#almsg').textContent") or ''))
+g("document.querySelector('[data-al]').click()"); time.sleep(1); shot('8_alarm'); g(f"onOpen('{ID}')"); time.sleep(1)
+g("(()=>{const x=document.querySelector('[data-w=prev]');x.click()})()"); time.sleep(2); check('다시 켜기', len(mins()) == day * 2 + (n - day) * 3)
+# 하루 종일 일정의 당일 오전 9시 알림이 실제로 그 시각에 잡히는지 캘린더 저장소의 알림 예약표로 본다
+import datetime as dt
+KST = dt.timezone(dt.timedelta(hours=9)); now = dt.datetime.now(KST); D9 = (now if now.hour < 9 else now + dt.timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+g("YouthApp.put('1',JSON.stringify({id:'zz',title:'당일',note:'',events:[{k:'t',d:'" + D9.strftime('%Y-%m-%d') + "',t:''}]}),'z')"); time.sleep(20)
+al = q('content://com.android.calendar/calendar_alerts', '--projection', 'alarmTime:minutes'); check('당일 오전 9시에 울리도록 예약', f'alarmTime={int(D9.timestamp()*1000)}' in al, al)
+g("YouthApp.remove('zz')"); time.sleep(2)
 exp = g(f"""(()=>{{const i=JSON.parse(YouthApp.feed()).items.find(i=>i.id==='{ID}');return new Date(i.end+'T'+i.time+':00+09:00').getTime()}})()""")
 check('마감 시각', any(f'dtend={exp},' in l for l in rows()), exp)
 g("document.querySelector('[data-go]').click()"); time.sleep(2); check('다시 넣어도 중복 없음', len(rows()) == n, len(rows()))
